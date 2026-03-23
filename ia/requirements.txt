@@ -1,0 +1,16 @@
+# Essenciais do Worker
+redis
+requests
+pydantic
+pydantic-settings
+
+# Núcleo de IA e LangChain
+langchain
+langchain-core
+langchain-openai
+langchain-community
+langgraph
+
+# Processamento de PDF/Imagem
+pdf2image
+pypdf

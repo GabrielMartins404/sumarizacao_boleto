@@ -1,0 +1,10 @@
+uvicorn app.main:app --reload
+
+alembic revision --autogenerate -m "Add user table"
+
+alembic upgrade head
+
+pip uninstall bcrypt passlib -y
+pip install passlib==1.7.4 bcrypt==3.2.2
+
+.\venv\scripts\activate

@@ -1,0 +1,84 @@
+services:
+  # --- BANCO DE DADOS POSTGRESQL ---
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ${POSTGRES_CONTAINER_NAME}
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB_NAME}
+      POSTGRES_USER: ${POSTGRES_DB_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_DB_PASSWORD}
+    ports:
+      - "${POSTGRES_DB_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_DB_USER} -d ${POSTGRES_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- STORAGE MINIO ---
+  minio:
+    image: minio/minio
+    container_name: ${MINIO_CONTAINER_NAME}
+    restart: always
+    ports:
+      - "${MINIO_HOST_PORT}:9000"    # API
+      - "${MINIO_CONSOLE_PORT}:9001" # Dashboard Web
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- BACKEND JAVA SPRING ---
+  backend:
+    build: .
+    container_name: ${BACKEND_CONTAINER_NAME}
+    restart: always
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      # Sobrescrevendo a URL para garantir que use o nome do container do docker
+      - SPRING_DATASOURCE_URL=${POSTGRES_DB_URL}
+      - MINIO_URL=${MINIO_URL}
+
+  redis:
+    image: redis:alpine
+    container_name: meu-redis
+    ports:
+      - "6379:6379" # Porta padrão do Redis
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+    volumes:
+      - n8n_data:/home/node/.n8n
+volumes:
+  pgdata:
+  minio_data:
+  n8n_data:
